@@ -1,0 +1,68 @@
+name: taskrail
+
+x-service: &service
+  restart: unless-stopped
+  environment: &service-env
+    PORT: 3000
+    JWT_SECRET: ${JWT_SECRET}
+    JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+    JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+      TASK_DB_PASSWORD: ${TASK_DB_PASSWORD}
+      NOTIF_DB_PASSWORD: ${NOTIF_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-dbs.sh:/docker-entrypoint-initdb.d/init-dbs.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      retries: 10
+
+  user-service:
+    <<: *service
+    build: ./services/user-service
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql://user_svc:${USER_DB_PASSWORD}@postgres:5432/users_db
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  task-service:
+    <<: *service
+    build: ./services/task-service
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql://task_svc:${TASK_DB_PASSWORD}@postgres:5432/tasks_db
+      USER_SERVICE_URL: http://user-service:3000
+      NOTIFICATION_SERVICE_URL: http://notification-service:3000
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  notification-service:
+    <<: *service
+    build: ./services/notification-service
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql://notif_svc:${NOTIF_DB_PASSWORD}@postgres:5432/notifications_db
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on: [user-service, task-service, notification-service]
+
+volumes:
+  pgdata:

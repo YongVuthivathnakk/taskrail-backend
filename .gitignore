@@ -1,0 +1,8 @@
+node_modules
+_to_delete
+dist
+.env
+*.log
+package-lock.json
+yarn.lock
+.agents/

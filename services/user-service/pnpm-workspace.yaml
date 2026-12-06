@@ -1,0 +1,8 @@
+# Dependencies allowed to run install scripts (native binaries / engines).
+# If pnpm reports other ignored builds, run: pnpm approve-builds
+allowBuilds:
+  argon2: true
+  prisma: true
+  "@prisma/engines": true
+  "@prisma/client": true
+  esbuild: true

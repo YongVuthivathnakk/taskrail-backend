@@ -1,0 +1,21 @@
+:8080 {
+	handle /api/auth/* {
+		reverse_proxy user-service:3000
+	}
+	handle /api/users/* {
+		reverse_proxy user-service:3000
+	}
+	handle /api/teams/* {
+		reverse_proxy user-service:3000
+	}
+	handle /api/projects/* {
+		reverse_proxy task-service:3000
+	}
+	handle /api/tasks/* {
+		reverse_proxy task-service:3000
+	}
+	handle /api/notifications/* {
+		reverse_proxy notification-service:3000
+	}
+	respond "TaskRail gateway" 200
+}

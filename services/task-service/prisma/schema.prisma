@@ -32,6 +32,7 @@ model Task {
   description String?
   status      TaskStatus   @default(TODO)
   priority    TaskPriority @default(MEDIUM)
+  position    Float        @default(0) // order inside its status column (fractional ranking)
   dueDate     DateTime?
   assigneeId  String? // references User service user (no cross-service FK)
   createdById String

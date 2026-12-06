@@ -6,7 +6,15 @@ Owns users, teams and team membership, and handles auth (register, login, refres
 
 - Routes via gateway: `/api/auth/*`, `/api/users/*`, `/api/teams/*`
 - Owns database `users_db` (role `user_svc`). No foreign keys to other services' data; their ids are plain strings.
-- Calls: none (called by task-service to validate assignees).
+- Calls: task-service internal endpoints (delete a deleted team's projects; unassign a removed member). Called by task-service: `GET /api/teams/:id/members/:userId` (internal, `INTERNAL_API_KEY`).
+
+## Teams and roles
+
+- `TeamRole`: OWNER (exactly one per team; enforced in `TeamsService.transferOwnership` inside a transaction), ADMIN, MEMBER. The JWT holds only the user id; roles are looked up per request.
+- `src/teams/`: `TeamsController` (JWT + `TeamRolesGuard`), `@TeamRoles('OWNER','ADMIN')` decorator. Non-members get 404 (never reveal a team), wrong role 403.
+- Teams are soft-deleted (`deletedAt`). `TeamCleanupService` asks task-service to delete the projects and retries every 5 min until `cleanedUpAt` is set. The default team (`isDefault`, "My team") cannot be deleted; `createDefaultTeam` is for signup (auth module still to build).
+- Tests: `src/teams/teams.spec.ts` runs the real controllers/guards/service on an in-memory Prisma fake (`test/fake-prisma.ts`).
+- All routes are under the `/api` prefix (`main.ts`), matching the gateway.
 
 ## Package manager: pnpm only
 

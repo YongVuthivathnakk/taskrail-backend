@@ -7,6 +7,8 @@ x-service: &service
     JWT_SECRET: ${JWT_SECRET}
     JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
     JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
+    # Shared secret for service-to-service calls (x-internal-api-key header)
+    INTERNAL_API_KEY: ${INTERNAL_API_KEY}
 
 services:
   postgres:
@@ -32,6 +34,7 @@ services:
     environment:
       <<: *service-env
       DATABASE_URL: postgresql://user_svc:${USER_DB_PASSWORD}@postgres:5432/users_db
+      TASK_SERVICE_URL: http://task-service:3000
     depends_on:
       postgres: { condition: service_healthy }
 

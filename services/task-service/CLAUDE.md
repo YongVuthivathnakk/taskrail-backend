@@ -6,7 +6,10 @@ Owns projects and tasks (Kanban status TODO / IN_PROGRESS / DONE, priority, assi
 
 - Routes via gateway: `/api/projects/*`, `/api/tasks/*`
 - Owns database `tasks_db` (role `task_svc`). No foreign keys to other services' data; their ids are plain strings.
-- Calls: user-service (validate assignee), notification-service (task events), over REST with `@nestjs/axios`.
+- Calls: user-service (`GET /api/teams/:id/members/:userId`, membership and role, cached 45s in `MembershipService`), notification-service (best-effort cleanup). Uses `fetch` with the `INTERNAL_API_KEY` header.
+- Every project (and later task) read or write calls `MembershipService.require(teamId, userId, roles?)`: 404 for non-members, 403 for the wrong role. Only ADMIN/OWNER create or delete projects.
+- Internal endpoints (`src/internal/`, `INTERNAL_API_KEY`, not routed by the gateway): `DELETE /api/internal/teams/:teamId/projects`, `POST /api/internal/teams/:teamId/members/:userId/unassign`.
+- Tasks CRUD is not built yet (plan step 4).
 
 ## Package manager: pnpm only
 

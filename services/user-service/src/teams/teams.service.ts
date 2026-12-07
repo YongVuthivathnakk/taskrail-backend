@@ -62,18 +62,13 @@ export class TeamsService {
       .map((r) => ({ id: r.team.id, name: r.team.name, role: r.role, isDefault: r.team.isDefault }));
   }
 
-  /** The creator becomes the OWNER. */
-  createTeam(userId: string, name: string, isDefault = false): Promise<TeamView> {
+  /** The creator becomes the OWNER. (The default "My team" is created at signup by AuthService.register.) */
+  createTeam(userId: string, name: string): Promise<TeamView> {
     return this.prisma.$transaction(async (tx) => {
-      const team = await tx.team.create({ data: { name, isDefault } });
+      const team = await tx.team.create({ data: { name } });
       await tx.teamMember.create({ data: { teamId: team.id, userId, role: 'OWNER' } });
-      return { id: team.id, name: team.name, role: 'OWNER' as const, isDefault };
+      return { id: team.id, name: team.name, role: 'OWNER' as const, isDefault: false };
     });
-  }
-
-  /** Called on signup: every user gets a "My team" they own and cannot delete. */
-  createDefaultTeam(userId: string): Promise<TeamView> {
-    return this.createTeam(userId, 'My team', true);
   }
 
   async renameTeam(teamId: string, name: string, callerRole: TeamRole): Promise<TeamView> {

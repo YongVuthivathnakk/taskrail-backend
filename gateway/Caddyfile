@@ -9,10 +9,10 @@
 	handle /api/teams* {
 		reverse_proxy user-service:3000
 	}
-	handle /api/projects/* {
+	handle /api/projects* {
 		reverse_proxy task-service:3000
 	}
-	handle /api/tasks/* {
+	handle /api/tasks* {
 		reverse_proxy task-service:3000
 	}
 	handle /api/notifications/* {

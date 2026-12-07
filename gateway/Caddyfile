@@ -1,17 +1,18 @@
 :8080 {
-	handle /api/auth/* {
+	# "/api/teams*" also matches the bare "/api/teams" (list, create); "/api/teams/*" would not.
+	handle /api/auth* {
 		reverse_proxy user-service:3000
 	}
-	handle /api/users/* {
+	handle /api/users* {
 		reverse_proxy user-service:3000
 	}
-	handle /api/teams/* {
+	handle /api/teams* {
 		reverse_proxy user-service:3000
 	}
-	handle /api/projects/* {
+	handle /api/projects* {
 		reverse_proxy task-service:3000
 	}
-	handle /api/tasks/* {
+	handle /api/tasks* {
 		reverse_proxy task-service:3000
 	}
 	handle /api/notifications/* {

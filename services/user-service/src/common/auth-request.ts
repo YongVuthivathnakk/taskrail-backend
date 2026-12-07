@@ -5,6 +5,12 @@ export interface AuthUser {
   id: string;
 }
 
+/** What our JWTs carry: the user id and the token kind. No roles (they are looked up per request). */
+export interface TokenPayload {
+  sub: string;
+  typ: 'access' | 'refresh';
+}
+
 /** The request after JwtAuthGuard (user) and TeamRolesGuard (membership) have run. */
 export interface AuthRequest extends Request {
   user?: AuthUser;

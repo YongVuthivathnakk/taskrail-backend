@@ -58,7 +58,7 @@ describe('Teams API', () => {
 
   afterEach(() => app.close());
 
-  const auth = (user: UserId) => ({ Authorization: `Bearer ${jwt.sign({ sub: user })}` });
+  const auth = (user: UserId) => ({ Authorization: `Bearer ${jwt.sign({ sub: user, typ: 'access' })}` });
   const http = () => request(app.getHttpServer());
 
   it('rejects requests without a valid token', async () => {

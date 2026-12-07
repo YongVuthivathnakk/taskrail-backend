@@ -7,3 +7,6 @@ package-lock.json
 yarn.lock
 .agents/
 *.tsbuildinfo
+
+# Claude Code notes (local only, not tracked)
+CLAUDE.md

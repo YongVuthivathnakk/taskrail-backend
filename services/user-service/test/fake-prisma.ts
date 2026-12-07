@@ -34,6 +34,14 @@ interface Data {
 type MemberKey = { userId_teamId: { userId: string; teamId: string } };
 type Include = { team?: boolean; user?: boolean };
 
+/** The nested write AuthService.register uses: user + one membership + its new team. */
+interface UserCreateData {
+  name: string;
+  email: string;
+  passwordHash: string;
+  memberships?: { create: { role: TeamRole; team: { create: { name: string; isDefault?: boolean } } } };
+}
+
 let seq = 0;
 
 export class FakePrisma {
@@ -66,6 +74,27 @@ export class FakePrisma {
       Promise.resolve(
         this.data.users.find((u) => (where.id ? u.id === where.id : u.email === where.email)) ?? null,
       ),
+    create: ({ data }: { data: UserCreateData }) => {
+      // Like the unique index on User.email: Prisma raises P2002.
+      if (this.data.users.some((u) => u.email === data.email)) {
+        return Promise.reject(Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }));
+      }
+      const user = {
+        id: `user-${++seq}`,
+        email: data.email,
+        name: data.name,
+        passwordHash: data.passwordHash,
+        createdAt: new Date(),
+      };
+      this.data.users.push(user);
+      const membership = data.memberships?.create;
+      if (membership) {
+        const { name, isDefault = false } = membership.team.create;
+        const team = this.addTeam(`team-${++seq}`, name, isDefault);
+        this.addMember(team.id, user.id, membership.role);
+      }
+      return Promise.resolve(user);
+    },
   };
 
   team = {

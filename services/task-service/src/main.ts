@@ -11,6 +11,8 @@ async function bootstrap() {
   app.useLogger(app.get(Logger));
   // The gateway forwards /api/... unchanged.
   app.setGlobalPrefix('api');
+  // The browser app runs on another origin (localhost:3000 in dev). Comma-separated list in CORS_ORIGIN.
+  app.enableCors({ origin: (process.env.CORS_ORIGIN ?? 'http://localhost:3000').split(',') });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   await app.listen(process.env.PORT ?? 3000);
 }

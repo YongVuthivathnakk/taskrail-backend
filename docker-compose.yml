@@ -80,6 +80,18 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
+  # One Swagger UI page with a service dropdown (http://localhost:8080/api/docs). It only shows
+  # each service's own OpenAPI JSON; the per-service pages /api/docs/users and /api/docs/tasks remain.
+  docs:
+    image: swaggerapi/swagger-ui:v5.32.0
+    restart: unless-stopped
+    environment:
+      BASE_URL: /api/docs
+      URLS: >-
+        [{"url": "/api/docs/users/json", "name": "user-service"},
+         {"url": "/api/docs/tasks/json", "name": "task-service"}]
+      PERSIST_AUTHORIZATION: "true"
+
   gateway:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -87,7 +99,7 @@ services:
       - "8080:8080"
     volumes:
       - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
-    depends_on: [user-service, task-service, notification-service]
+    depends_on: [user-service, task-service, notification-service, docs]
 
 volumes:
   pgdata:

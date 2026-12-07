@@ -22,6 +22,11 @@
 	handle /api/docs/tasks* {
 		reverse_proxy task-service:3000
 	}
+	# Combined Swagger UI with a service dropdown (docs container). Caddy tries the longer
+	# /api/docs/users* and /api/docs/tasks* routes above first.
+	handle /api/docs* {
+		reverse_proxy docs:8080
+	}
 	handle /api/notifications/* {
 		reverse_proxy notification-service:3000
 	}

@@ -1,18 +1,31 @@
 :8080 {
-	handle /api/auth/* {
+	# "/api/teams*" also matches the bare "/api/teams" (list, create); "/api/teams/*" would not.
+	handle /api/auth* {
 		reverse_proxy user-service:3000
 	}
-	handle /api/users/* {
+	handle /api/users* {
 		reverse_proxy user-service:3000
 	}
-	handle /api/teams/* {
+	handle /api/teams* {
 		reverse_proxy user-service:3000
 	}
-	handle /api/projects/* {
+	handle /api/projects* {
 		reverse_proxy task-service:3000
 	}
-	handle /api/tasks/* {
+	handle /api/tasks* {
 		reverse_proxy task-service:3000
+	}
+	# Swagger UI and OpenAPI JSON of each service
+	handle /api/docs/users* {
+		reverse_proxy user-service:3000
+	}
+	handle /api/docs/tasks* {
+		reverse_proxy task-service:3000
+	}
+	# Combined Swagger UI with a service dropdown (docs container). Caddy tries the longer
+	# /api/docs/users* and /api/docs/tasks* routes above first.
+	handle /api/docs* {
+		reverse_proxy docs:8080
 	}
 	handle /api/notifications/* {
 		reverse_proxy notification-service:3000

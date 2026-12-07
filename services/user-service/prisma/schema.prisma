@@ -6,7 +6,10 @@ datasource db {
   provider = "postgresql"
 }
 
+/// OWNER: exactly one per team (enforced in TeamsService, inside a transaction).
+/// ADMIN: manages members and projects. MEMBER: works on tasks.
 enum TeamRole {
+  OWNER
   ADMIN
   MEMBER
 }
@@ -21,18 +24,26 @@ model User {
 }
 
 model Team {
-  id        String       @id @default(uuid())
-  name      String
-  createdAt DateTime     @default(now())
-  members   TeamMember[]
+  id          String       @id @default(uuid())
+  name        String
+  /// The "My team" created on signup. It cannot be deleted.
+  isDefault   Boolean      @default(false)
+  /// Soft delete: set when the owner deletes the team.
+  deletedAt   DateTime?
+  /// Set once task-service has removed the team's projects. Null + deletedAt set = cleanup to retry.
+  cleanedUpAt DateTime?
+  createdAt   DateTime     @default(now())
+  members     TeamMember[]
 }
 
 model TeamMember {
-  userId String
-  teamId String
-  role   TeamRole @default(MEMBER)
-  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  team   Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId    String
+  teamId    String
+  role      TeamRole @default(MEMBER)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
 
   @@id([userId, teamId])
+  @@index([teamId])
 }

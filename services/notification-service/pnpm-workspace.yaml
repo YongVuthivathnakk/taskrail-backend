@@ -6,3 +6,4 @@ allowBuilds:
   "@prisma/engines": true
   "@prisma/client": true
   esbuild: true
+  "@scarf/scarf": false # telemetry only, not needed

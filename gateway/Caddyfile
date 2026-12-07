@@ -15,6 +15,13 @@
 	handle /api/tasks* {
 		reverse_proxy task-service:3000
 	}
+	# Swagger UI and OpenAPI JSON of each service
+	handle /api/docs/users* {
+		reverse_proxy user-service:3000
+	}
+	handle /api/docs/tasks* {
+		reverse_proxy task-service:3000
+	}
 	handle /api/notifications/* {
 		reverse_proxy notification-service:3000
 	}

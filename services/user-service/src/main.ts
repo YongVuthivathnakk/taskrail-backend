@@ -13,7 +13,8 @@ async function bootstrap() {
   // The gateway forwards /api/... unchanged.
   app.setGlobalPrefix('api');
   // The browser app runs on another origin (localhost:3000 in dev). Comma-separated list in CORS_ORIGIN.
-  app.enableCors({ origin: (process.env.CORS_ORIGIN ?? 'http://localhost:3000').split(',') });
+  // credentials: the browser may send and store the refresh cookie on /api/auth calls.
+  app.enableCors({ origin: (process.env.CORS_ORIGIN ?? 'http://localhost:3000').split(','), credentials: true });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   setupSwagger(app, {
     service: 'user-service',

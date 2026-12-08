@@ -47,6 +47,8 @@ services:
       <<: *service-env
       DATABASE_URL: postgresql://user_svc:${USER_DB_PASSWORD}@postgres:5432/users_db
       TASK_SERVICE_URL: http://task-service:3000
+      # true on the deployed server (HTTPS): the refresh cookie is then sent over HTTPS only
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     depends_on:
       postgres: { condition: service_healthy }
       user-migrate: { condition: service_completed_successfully }

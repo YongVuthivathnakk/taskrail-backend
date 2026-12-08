@@ -17,8 +17,18 @@ const ALICE = { name: 'Alice', email: 'alice@test.dev', password: 'password123' 
 
 interface AuthBody {
   accessToken: string;
-  refreshToken: string;
   user: { id: string; name: string; email: string };
+}
+/** What the client keeps: the access token from the body and the refresh cookie. */
+interface Session extends AuthBody {
+  refreshToken: string;
+}
+
+/** The refresh cookie from a response's Set-Cookie header (the whole header line and the token). */
+function refreshCookieOf(res: { headers: Record<string, unknown> }) {
+  const lines = res.headers['set-cookie'];
+  const line = (Array.isArray(lines) ? (lines as string[]) : []).find((l) => l.startsWith('taskrail_refresh='));
+  return { line: line ?? '', token: line?.split(';')[0]?.split('=').slice(1).join('=') ?? '' };
 }
 
 describe('Auth API', () => {
@@ -50,16 +60,30 @@ describe('Auth API', () => {
 
   const http = () => request(app.getHttpServer());
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
-  const register = async (body = ALICE) =>
-    (await http().post('/auth/register').send(body).expect(201)).body as AuthBody;
+  const register = async (body = ALICE): Promise<Session> => {
+    const res = await http().post('/auth/register').send(body).expect(201);
+    return { ...(res.body as AuthBody), refreshToken: refreshCookieOf(res).token };
+  };
+  const withCookie = (token: string) => ({ Cookie: `taskrail_refresh=${token}` });
 
   describe('register', () => {
-    it('returns tokens and the user, without the password hash', async () => {
-      const body = await register();
-      expect(body.accessToken).toEqual(expect.any(String));
-      expect(body.refreshToken).toEqual(expect.any(String));
-      expect(body.user).toEqual({ id: expect.any(String), name: 'Alice', email: 'alice@test.dev' });
-      expect(JSON.stringify(body)).not.toContain('passwordHash');
+    it('returns the access token and the user; no refresh token or hash in the body', async () => {
+      const res = await http().post('/auth/register').send(ALICE).expect(201);
+      expect(res.body).toEqual({
+        accessToken: expect.any(String),
+        user: { id: expect.any(String), name: 'Alice', email: 'alice@test.dev' },
+      });
+    });
+
+    it('puts the refresh token in an httpOnly, SameSite=Strict cookie for /api/auth only', async () => {
+      const res = await http().post('/auth/register').send(ALICE).expect(201);
+      const { line, token } = refreshCookieOf(res);
+      expect(token).toEqual(expect.any(String));
+      expect(line).toContain('HttpOnly');
+      expect(line).toContain('SameSite=Strict');
+      expect(line).toContain('Path=/api/auth');
+      expect(line).toContain('Expires=');
+      expect(line).not.toContain('Secure'); // only with COOKIE_SECURE=true
     });
 
     it('stores an argon2 hash, never the password', async () => {
@@ -117,16 +141,35 @@ describe('Auth API', () => {
   });
 
   describe('refresh', () => {
-    it('swaps a refresh token for a new pair', async () => {
+    it('swaps the refresh cookie for a new access token and a new cookie', async () => {
       const { refreshToken } = await register();
-      const res = await http().post('/auth/refresh').send({ refreshToken }).expect(200);
-      expect(res.body).toEqual({ accessToken: expect.any(String), refreshToken: expect.any(String) });
+      const res = await http().post('/auth/refresh').set(withCookie(refreshToken)).expect(200);
+      expect(res.body).toEqual({ accessToken: expect.any(String) });
+      expect(refreshCookieOf(res).token).toEqual(expect.any(String));
     });
 
-    it('refuses an access token or garbage (401)', async () => {
+    it('401 without the cookie; a body token is ignored', async () => {
+      const { refreshToken } = await register();
+      await http().post('/auth/refresh').expect(401);
+      await http().post('/auth/refresh').send({ refreshToken }).expect(401);
+    });
+
+    it('refuses an access token or garbage in the cookie (401) and clears the cookie', async () => {
       const { accessToken } = await register();
-      await http().post('/auth/refresh').send({ refreshToken: accessToken }).expect(401);
-      await http().post('/auth/refresh').send({ refreshToken: 'nope' }).expect(401);
+      const res = await http().post('/auth/refresh').set(withCookie(accessToken)).expect(401);
+      expect(refreshCookieOf(res).line).toContain('Expires=Thu, 01 Jan 1970');
+      await http().post('/auth/refresh').set(withCookie('nope')).expect(401);
+    });
+  });
+
+  describe('logout', () => {
+    it('clears the refresh cookie (204)', async () => {
+      const { refreshToken } = await register();
+      const res = await http().post('/auth/logout').set(withCookie(refreshToken)).expect(204);
+      const { line, token } = refreshCookieOf(res);
+      expect(token).toBe('');
+      expect(line).toContain('Expires=Thu, 01 Jan 1970');
+      expect(line).toContain('Path=/api/auth');
     });
   });
 

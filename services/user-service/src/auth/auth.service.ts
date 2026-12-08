@@ -8,7 +8,10 @@ import type { LoginDto, RegisterDto } from './auth.dto.js';
 
 export interface Tokens {
   accessToken: string;
+  /** Goes into the httpOnly cookie (AuthController), never into a response body. */
   refreshToken: string;
+  /** When the refresh token expires, so the cookie expires with it. */
+  refreshExpiresAt: Date;
 }
 export interface AuthResult extends Tokens {
   user: { id: string; name: string; email: string };
@@ -86,6 +89,7 @@ export class AuthService {
         expiresIn: ttl('JWT_REFRESH_TTL', '7d'),
       }),
     ]);
-    return { accessToken, refreshToken };
+    const { exp } = this.jwt.decode<{ exp: number }>(refreshToken);
+    return { accessToken, refreshToken, refreshExpiresAt: new Date(exp * 1000) };
   }
 }

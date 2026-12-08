@@ -10,6 +10,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { InternalModule } from './internal/internal.module.js';
 import { MembershipModule } from './membership/membership.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
+import { TasksModule } from './tasks/tasks.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -49,6 +50,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PrismaModule,
     MembershipModule,
     ProjectsModule,
+    TasksModule,
     InternalModule,
   ],
   controllers: [AppController],

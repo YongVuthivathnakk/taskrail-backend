@@ -73,6 +73,14 @@ services:
       postgres: { condition: service_healthy }
       task-migrate: { condition: service_completed_successfully }
 
+  notification-migrate:
+    build: { context: ./services/notification-service, target: build }
+    command: ["pnpm", "exec", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://notif_svc:${NOTIF_DB_PASSWORD}@postgres:5432/notifications_db
+    depends_on:
+      postgres: { condition: service_healthy }
+
   notification-service:
     <<: *service
     build: ./services/notification-service
@@ -81,9 +89,11 @@ services:
       DATABASE_URL: postgresql://notif_svc:${NOTIF_DB_PASSWORD}@postgres:5432/notifications_db
     depends_on:
       postgres: { condition: service_healthy }
+      notification-migrate: { condition: service_completed_successfully }
 
   # One Swagger UI page with a service dropdown (http://localhost:8080/api/docs). It only shows
-  # each service's own OpenAPI JSON; the per-service pages /api/docs/users and /api/docs/tasks remain.
+  # each service's own OpenAPI JSON; the per-service pages /api/docs/users, /api/docs/tasks and
+  # /api/docs/notifications remain.
   docs:
     image: swaggerapi/swagger-ui:v5.32.0
     restart: unless-stopped
@@ -91,7 +101,8 @@ services:
       BASE_URL: /api/docs
       URLS: >-
         [{"url": "/api/docs/users/json", "name": "user-service"},
-         {"url": "/api/docs/tasks/json", "name": "task-service"}]
+         {"url": "/api/docs/tasks/json", "name": "task-service"},
+         {"url": "/api/docs/notifications/json", "name": "notification-service"}]
       PERSIST_AUTHORIZATION: "true"
 
   # Database viewer for local development only: http://localhost:8081

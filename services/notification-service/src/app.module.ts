@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { LoggerModule } from 'nestjs-pino';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { ObservabilityModule } from './observability/observability.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -12,6 +13,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     // JSON logs; every line in a request carries its id (x-request-id from the gateway or task-service, or a new one).
     LoggerModule.forRoot({
       pinoHttp: {
+        level: process.env.LOG_LEVEL ?? 'info',
         genReqId: (req, res) => {
           const header = req.headers['x-request-id'];
           const id = typeof header === 'string' && header ? header : randomUUID();
@@ -32,6 +34,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
       useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_SECRET') }),
     }),
     PrismaModule,
+    ObservabilityModule,
     NotificationsModule,
   ],
 })

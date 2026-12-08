@@ -4,7 +4,7 @@ import nodemailer, { type Transporter } from 'nodemailer';
 
 /**
  * Sends emails over SMTP (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SECURE, MAIL_FROM).
- * Locally SMTP_HOST is the Mailpit container (inbox at http://localhost:8025); on the server, a real SMTP account.
+ * One sender account (e.g. Gmail with an app password) sends every code. SMTP_HOST unset: nothing is sent.
  */
 @Injectable()
 export class MailService {

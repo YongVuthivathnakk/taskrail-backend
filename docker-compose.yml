@@ -2,6 +2,13 @@ name: taskrail
 
 x-service: &service
   restart: unless-stopped
+  # GET /api/health checks the service and its database (wget is in the alpine image).
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+    interval: 10s
+    timeout: 3s
+    retries: 5
+    start_period: 15s
   environment: &service-env
     PORT: 3000
     JWT_SECRET: ${JWT_SECRET}
@@ -49,10 +56,10 @@ services:
       TASK_SERVICE_URL: http://task-service:3000
       # true on the deployed server (HTTPS): the refresh cookie is then sent over HTTPS only
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      # Email verification codes. Default: the local Mailpit container (dev profile); a real SMTP account on the server.
-      SMTP_HOST: ${SMTP_HOST:-mailpit}
-      SMTP_PORT: ${SMTP_PORT:-1025}
-      SMTP_SECURE: ${SMTP_SECURE:-false}
+      # Email verification codes go out through this SMTP account (e.g. Gmail). Unset: no email is sent.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-TaskRail <no-reply@taskrail.local>}
@@ -125,15 +132,6 @@ services:
       ADMINER_DEFAULT_SERVER: postgres
     depends_on: [postgres]
 
-  # Fake mail server for local development: catches every email, inbox at http://localhost:8025.
-  # Start: docker compose --profile dev up -d mailpit. Nothing is really sent. Not for the hosted server.
-  mailpit:
-    image: axllent/mailpit:v1.27
-    profiles: ["dev"]
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8025:8025" # web inbox; SMTP (1025) stays inside the Compose network
-
   gateway:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -141,7 +139,11 @@ services:
       - "8080:8080"
     volumes:
       - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
-    depends_on: [user-service, task-service, notification-service, docs]
+    depends_on:
+      user-service: { condition: service_healthy }
+      task-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+      docs: { condition: service_started }
 
 volumes:
   pgdata:

@@ -15,12 +15,27 @@ enum TeamRole {
 }
 
 model User {
-  id           String       @id @default(uuid())
-  email        String       @unique
-  name         String
-  passwordHash String
-  createdAt    DateTime     @default(now())
-  memberships  TeamMember[]
+  id              String       @id @default(uuid())
+  email           String       @unique
+  name            String
+  passwordHash    String
+  /// Set when the user enters the code emailed at signup. Null = cannot sign in yet.
+  emailVerifiedAt DateTime?
+  createdAt       DateTime     @default(now())
+  memberships     TeamMember[]
+  emailOtp        EmailOtp?
+}
+
+/// The current email verification code of a user (at most one). Only a hash of the code is stored.
+model EmailOtp {
+  userId    String   @id
+  codeHash  String
+  expiresAt DateTime
+  /// Wrong tries for this code; at 5 the user must ask for a new one.
+  attempts  Int      @default(0)
+  /// When the code was sent, for the 60 s wait before "Resend".
+  sentAt    DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Team {

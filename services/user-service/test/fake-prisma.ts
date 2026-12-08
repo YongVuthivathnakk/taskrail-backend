@@ -8,7 +8,15 @@ export interface UserRow {
   email: string;
   name: string;
   passwordHash: string;
+  emailVerifiedAt: Date | null;
   createdAt: Date;
+}
+export interface OtpRow {
+  userId: string;
+  codeHash: string;
+  expiresAt: Date;
+  attempts: number;
+  sentAt: Date;
 }
 export interface TeamRow {
   id: string;
@@ -29,6 +37,7 @@ interface Data {
   users: UserRow[];
   teams: TeamRow[];
   members: MemberRow[];
+  otps: OtpRow[];
 }
 
 type MemberKey = { userId_teamId: { userId: string; teamId: string } };
@@ -45,11 +54,11 @@ interface UserCreateData {
 let seq = 0;
 
 export class FakePrisma {
-  data: Data = { users: [], teams: [], members: [] };
+  data: Data = { users: [], teams: [], members: [], otps: [] };
 
   // ---- seed helpers ----
   addUser(id: string, name = id): UserRow {
-    const user = { id, email: `${id}@test.dev`, name, passwordHash: 'x', createdAt: new Date() };
+    const user = { id, email: `${id}@test.dev`, name, passwordHash: 'x', emailVerifiedAt: new Date(), createdAt: new Date() };
     this.data.users.push(user);
     return user;
   }
@@ -84,6 +93,7 @@ export class FakePrisma {
         email: data.email,
         name: data.name,
         passwordHash: data.passwordHash,
+        emailVerifiedAt: null,
         createdAt: new Date(),
       };
       this.data.users.push(user);
@@ -95,7 +105,39 @@ export class FakePrisma {
       }
       return Promise.resolve(user);
     },
+    update: ({ where, data }: { where: { id: string }; data: Partial<UserRow> }) => {
+      const user = this.data.users.find((u) => u.id === where.id);
+      if (!user) return Promise.reject(new Error('Record to update not found'));
+      Object.assign(user, data);
+      return Promise.resolve(user);
+    },
   };
+
+  emailOtp = {
+    findUnique: ({ where }: { where: { userId: string } }) =>
+      Promise.resolve(this.otp(where.userId) ?? null),
+    upsert: ({ where, create, update }: { where: { userId: string }; create: OtpRow; update: Omit<OtpRow, 'userId'> }) => {
+      const row = this.otp(where.userId);
+      if (row) Object.assign(row, update);
+      else this.data.otps.push({ ...create });
+      return Promise.resolve(this.otp(where.userId));
+    },
+    update: ({ where, data }: { where: { userId: string }; data: { attempts: { increment: number } } }) => {
+      const row = this.otp(where.userId);
+      if (!row) return Promise.reject(new Error('Record to update not found'));
+      row.attempts += data.attempts.increment;
+      return Promise.resolve(row);
+    },
+    delete: ({ where }: { where: { userId: string } }) => {
+      const row = this.otp(where.userId);
+      this.data.otps = this.data.otps.filter((o) => o !== row);
+      return Promise.resolve(row);
+    },
+  };
+
+  otp(userId: string): OtpRow | undefined {
+    return this.data.otps.find((o) => o.userId === userId);
+  }
 
   team = {
     create: ({ data }: { data: { name: string; isDefault?: boolean } }) =>

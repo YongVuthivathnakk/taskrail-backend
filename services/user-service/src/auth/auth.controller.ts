@@ -1,7 +1,7 @@
 import { Body, Controller, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-import { LoginDto, RegisterDto } from './auth.dto.js';
+import { LoginDto, RegisterDto, ResendCodeDto, VerifyEmailDto } from './auth.dto.js';
 import { AuthService, type Tokens } from './auth.service.js';
 import { REFRESH_COOKIE, clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie.js';
 
@@ -15,13 +15,33 @@ import { REFRESH_COOKIE, clearRefreshCookie, readRefreshCookie, setRefreshCookie
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  /** POST /api/auth/register: 201 { accessToken, user } + refresh cookie; 409 if the email is taken. */
+  /**
+   * POST /api/auth/register: 201 { email, verificationRequired: true } and a code is emailed.
+   * Not signed in yet (no token, no cookie). 409 if the email is taken.
+   */
   @Post('register')
-  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
-    return this.withCookie(res, await this.auth.register(dto));
+  register(@Body() dto: RegisterDto) {
+    return this.auth.register(dto);
   }
 
-  /** POST /api/auth/login: 200 { accessToken, user } + refresh cookie; 401 "Invalid email or password". */
+  /** POST /api/auth/verify-email: the emailed code. 200 { accessToken, user } + refresh cookie; 400 wrong/expired code. */
+  @Post('verify-email')
+  @HttpCode(200)
+  async verifyEmail(@Body() dto: VerifyEmailDto, @Res({ passthrough: true }) res: Response) {
+    return this.withCookie(res, await this.auth.verifyEmail(dto));
+  }
+
+  /** POST /api/auth/resend-code: 204 always (never reveals whether the email exists). At most one email per 60 s. */
+  @Post('resend-code')
+  @HttpCode(204)
+  resendCode(@Body() dto: ResendCodeDto): Promise<void> {
+    return this.auth.resendCode(dto);
+  }
+
+  /**
+   * POST /api/auth/login: 200 { accessToken, user } + refresh cookie; 401 "Invalid email or password";
+   * 403 "Email not verified" (right password, unverified email: a new code is emailed).
+   */
   @Post('login')
   @HttpCode(200)
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {

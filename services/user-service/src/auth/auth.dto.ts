@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -42,4 +42,24 @@ export class LoginDto {
   @IsNotEmpty()
   @MaxLength(128)
   password: string;
+}
+
+export class VerifyEmailDto {
+  @ApiProperty({ example: 'alice@example.com' })
+  @Transform(normalizeEmail)
+  @IsEmail()
+  email: string;
+
+  @ApiProperty({ example: '123456', description: 'The 6-digit code from the email' })
+  @Transform(trim)
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'code must be 6 digits' })
+  code: string;
+}
+
+export class ResendCodeDto {
+  @ApiProperty({ example: 'alice@example.com' })
+  @Transform(normalizeEmail)
+  @IsEmail()
+  email: string;
 }

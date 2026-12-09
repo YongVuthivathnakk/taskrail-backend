@@ -7,3 +7,7 @@ allowBuilds:
   "@prisma/client": true
   esbuild: true
   "@scarf/scarf": false # telemetry only, not needed
+
+# Security fix: prisma -> @prisma/config -> effect <=3.22.0 has a ReDoS advisory (GHSA-7589-6fvf-x4pw).
+overrides:
+  effect: "^3.22.1"

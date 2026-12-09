@@ -2,6 +2,13 @@ name: taskrail
 
 x-service: &service
   restart: unless-stopped
+  # GET /api/health checks the service and its database (wget is in the alpine image).
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+    interval: 10s
+    timeout: 3s
+    retries: 5
+    start_period: 15s
   environment: &service-env
     PORT: 3000
     JWT_SECRET: ${JWT_SECRET}
@@ -47,6 +54,15 @@ services:
       <<: *service-env
       DATABASE_URL: postgresql://user_svc:${USER_DB_PASSWORD}@postgres:5432/users_db
       TASK_SERVICE_URL: http://task-service:3000
+      # true on the deployed server (HTTPS): the refresh cookie is then sent over HTTPS only
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Email verification codes go out through this SMTP account (e.g. Gmail). Unset: no email is sent.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-TaskRail <no-reply@taskrail.local>}
     depends_on:
       postgres: { condition: service_healthy }
       user-migrate: { condition: service_completed_successfully }
@@ -71,6 +87,14 @@ services:
       postgres: { condition: service_healthy }
       task-migrate: { condition: service_completed_successfully }
 
+  notification-migrate:
+    build: { context: ./services/notification-service, target: build }
+    command: ["pnpm", "exec", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://notif_svc:${NOTIF_DB_PASSWORD}@postgres:5432/notifications_db
+    depends_on:
+      postgres: { condition: service_healthy }
+
   notification-service:
     <<: *service
     build: ./services/notification-service
@@ -79,9 +103,11 @@ services:
       DATABASE_URL: postgresql://notif_svc:${NOTIF_DB_PASSWORD}@postgres:5432/notifications_db
     depends_on:
       postgres: { condition: service_healthy }
+      notification-migrate: { condition: service_completed_successfully }
 
   # One Swagger UI page with a service dropdown (http://localhost:8080/api/docs). It only shows
-  # each service's own OpenAPI JSON; the per-service pages /api/docs/users and /api/docs/tasks remain.
+  # each service's own OpenAPI JSON; the per-service pages /api/docs/users, /api/docs/tasks and
+  # /api/docs/notifications remain.
   docs:
     image: swaggerapi/swagger-ui:v5.32.0
     restart: unless-stopped
@@ -89,8 +115,22 @@ services:
       BASE_URL: /api/docs
       URLS: >-
         [{"url": "/api/docs/users/json", "name": "user-service"},
-         {"url": "/api/docs/tasks/json", "name": "task-service"}]
+         {"url": "/api/docs/tasks/json", "name": "task-service"},
+         {"url": "/api/docs/notifications/json", "name": "notification-service"}]
       PERSIST_AUTHORIZATION: "true"
+
+  # Database viewer for local development only: http://localhost:8081
+  # Start: docker compose --profile dev up -d adminer (never started by a plain `up`).
+  # Reachable from this machine only; Postgres itself stays closed.
+  adminer:
+    image: adminer:5
+    profiles: ["dev"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    depends_on: [postgres]
 
   gateway:
     image: caddy:2-alpine
@@ -99,7 +139,11 @@ services:
       - "8080:8080"
     volumes:
       - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
-    depends_on: [user-service, task-service, notification-service, docs]
+    depends_on:
+      user-service: { condition: service_healthy }
+      task-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+      docs: { condition: service_started }
 
 volumes:
   pgdata:

@@ -37,11 +37,15 @@ services:
       interval: 5s
       retries: 10
 
-  # One-off job: applies Prisma migrations, then exits. Uses the Dockerfile's build stage,
-  # which still has the prisma CLI and prisma.config.ts (the run stage does not).
+  # Images: built locally (`docker compose up --build`) or pulled from Docker Hub on the server
+  # (`docker compose pull && docker compose up -d --no-build`). IMAGE_TAG picks the version
+  # (default latest; CD sets it to the commit's short SHA).
+
+  # One-off job: applies Prisma migrations, then exits. Same image as the service, other command.
   user-migrate:
-    build: { context: ./services/user-service, target: build }
-    command: ["pnpm", "exec", "prisma", "migrate", "deploy"]
+    image: nakkthedeveloper/taskrail-user-service:${IMAGE_TAG:-latest}
+    build: ./services/user-service
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     environment:
       DATABASE_URL: postgresql://user_svc:${USER_DB_PASSWORD}@postgres:5432/users_db
     depends_on:
@@ -49,6 +53,7 @@ services:
 
   user-service:
     <<: *service
+    image: nakkthedeveloper/taskrail-user-service:${IMAGE_TAG:-latest}
     build: ./services/user-service
     environment:
       <<: *service-env
@@ -68,8 +73,9 @@ services:
       user-migrate: { condition: service_completed_successfully }
 
   task-migrate:
-    build: { context: ./services/task-service, target: build }
-    command: ["pnpm", "exec", "prisma", "migrate", "deploy"]
+    image: nakkthedeveloper/taskrail-task-service:${IMAGE_TAG:-latest}
+    build: ./services/task-service
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     environment:
       DATABASE_URL: postgresql://task_svc:${TASK_DB_PASSWORD}@postgres:5432/tasks_db
     depends_on:
@@ -77,6 +83,7 @@ services:
 
   task-service:
     <<: *service
+    image: nakkthedeveloper/taskrail-task-service:${IMAGE_TAG:-latest}
     build: ./services/task-service
     environment:
       <<: *service-env
@@ -88,8 +95,9 @@ services:
       task-migrate: { condition: service_completed_successfully }
 
   notification-migrate:
-    build: { context: ./services/notification-service, target: build }
-    command: ["pnpm", "exec", "prisma", "migrate", "deploy"]
+    image: nakkthedeveloper/taskrail-notification-service:${IMAGE_TAG:-latest}
+    build: ./services/notification-service
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     environment:
       DATABASE_URL: postgresql://notif_svc:${NOTIF_DB_PASSWORD}@postgres:5432/notifications_db
     depends_on:
@@ -97,6 +105,7 @@ services:
 
   notification-service:
     <<: *service
+    image: nakkthedeveloper/taskrail-notification-service:${IMAGE_TAG:-latest}
     build: ./services/notification-service
     environment:
       <<: *service-env
@@ -135,8 +144,9 @@ services:
   gateway:
     image: caddy:2-alpine
     restart: unless-stopped
+    # Reachable from this machine only: on the server, cloudflared forwards the public URL here.
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
     depends_on:

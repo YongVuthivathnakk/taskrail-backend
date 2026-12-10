@@ -1,0 +1,64 @@
+# Backend CD: once CI has passed on main (and pushed the images to Docker Hub), deploy that exact
+# commit on the team's server. The job runs on a self-hosted runner installed on the server, so the
+# server needs no open port or SSH: the runner connects out to GitHub.
+# The server keeps a clone of this repo in DEPLOY_DIR, with its production .env (never in git).
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Manual redeploy of the current main (Actions > CD > Run workflow).
+  workflow_dispatch:
+
+# One deploy at a time; a new one waits instead of cancelling a deploy half-way.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DEPLOY_DIR: /opt/taskrail
+
+jobs:
+  deploy:
+    # Only a successful CI run of a push to this repo's main (never a pull request or a fork).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ env.DEPLOY_DIR }}
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Check out the deployed commit on the server
+        run: |
+          git fetch --quiet origin main
+          git checkout --quiet --detach "$SHA"
+          git log --oneline -1
+          # CI tags the images with the short commit SHA: run exactly those.
+          echo "IMAGE_TAG=${SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Pull the images
+        run: docker compose pull --quiet
+
+      - name: Start the new version (migrations run first; fails if a service is not healthy)
+        run: docker compose up -d --no-build --remove-orphans --wait --wait-timeout 300
+
+      - name: Show the containers
+        if: always()
+        run: docker compose ps -a
+
+      - name: Remove older TaskRail images
+        run: |
+          docker images --format '{{.Repository}}:{{.Tag}}' 'nakkthedeveloper/taskrail-*' \
+            | grep -v ":${IMAGE_TAG}$" | xargs -r docker rmi || true
+          docker image prune -f

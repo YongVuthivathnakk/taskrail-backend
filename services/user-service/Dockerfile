@@ -19,6 +19,8 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
+# The same image also runs the migrations (the <name>-migrate job in Compose): prisma needs its config.
+COPY --from=build /app/prisma.config.ts ./
 USER app
 EXPOSE 3000
 CMD ["node", "dist/main"]
